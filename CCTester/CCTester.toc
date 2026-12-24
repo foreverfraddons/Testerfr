@@ -2,7 +2,7 @@
 ## Title: |cff4fd1c5CC|r |cffe0b04aTester|r
 ## Notes: Everything in Fatedfr's addons that still needs a look in the game: what to do, what should happen, working or not, thumbs up or down, your feedback, and points for every test. /cctest
 ## Author: Fatedfr
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: CCTesterDB
 ## OptionalDeps: CommandCenter, ForeverDB_Collector
 ## IconTexture: Interface\AddOns\CCTester\icon.tga
@@ -14,3 +14,4 @@ UI.lua
 Tests.lua
 Results.lua
 Tester.lua
+Proof.lua

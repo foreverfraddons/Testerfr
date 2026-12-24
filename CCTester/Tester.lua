@@ -3,13 +3,13 @@
 -- more points the longer, harder or farther away it is (tests.py works them out), and points are worth money (Earnings).
 --
 -- Files and who writes them (contract with ForeverDB Sync: claude/cctester-notes.md):
---   Tests.lua    CCTesterTests   = { at, list = { test, ... } }          written by the app (or tests.py on Jeffrey's PC)
+--   Tests.lua    CCTesterTests   = { at, list = { test, ... } }          written by the app (or tests.py on the developer's PC)
 --   Results.lua  CCTesterResults = { at, me, got, failed, by, board }    written by the app
 --   CCTesterDB   .mine["<test>@<rev>"] = your result                     read by the app after /reload or logout
 local _, own = ...
 local S = own.S
 if not S then return end
-local REV = 2
+local REV = 3
 if S.ModuleRev then S:ModuleRev("Tester", REV) end
 local UI = S.UI
 local T = { REV = REV }
@@ -19,7 +19,7 @@ _G.CCTester = T
 local MAXTEXT = 1000                    -- letters of feedback
 local db                                -- CCTesterDB
 local tests, byId = {}, {}              -- the checked list
-local cents = 1.27336                   -- what a point is worth (the list says)
+local cents = 0.0528374                 -- what a point is worth (the list says)
 local res = {}                          -- the checked results file
 local onDisk = setmetatable({}, { __mode = "k" })   -- results that were in the saved file when this session began
 local win, tbl, board, earn, tabs
@@ -46,13 +46,15 @@ local function key(t) return t.id .. "@" .. t.rev end
 local function readTests()
   wipe(tests); wipe(byId)
   local c = tab_(rawget(_G, "CCTesterTests")).cents
-  cents = num(c) > 0 and c or 1.27336
+  cents = num(c) > 0 and c or 0.0528374
   for _, r in ipairs(tab_(tab_(rawget(_G, "CCTesterTests")).list)) do
     if type(r) == "table" and str(r.id) ~= "" and str(r.t) ~= "" and not byId[r.id] then
       local t = { id = r.id, rev = math.max(1, math.floor(num(r.rev))), a = str(r.a), n = str(r.n) ~= "" and r.n or str(r.a), f = str(r.f), v = str(r.v),
         t = r.t, x = str(r.x), k = KINDS[r.k] and r.k or "change", p = (r.p == 1 or r.p == 3) and r.p or 2, d = num(r.d),
         needs = str(r.needs), closed = r.closed == true, s = {},
-        w = math.max(1, pts(r.w)), m = num(r.m), h = num(r.h), g = num(r.g), o = num(r.o) }
+        w = math.max(1, pts(r.w)), m = num(r.m), h = num(r.h), g = num(r.g), o = num(r.o),
+        pr = {}, q = str(r.q) }
+      for _, s in ipairs(tab_(r.pr)) do if type(s) == "string" and T.Proof and T.Proof:Known(s) and #t.pr < 6 then t.pr[#t.pr + 1] = s end end
       for _, s in ipairs(tab_(r.s)) do if str(s) ~= "" then t.s[#t.s + 1] = s end end
       tests[#tests + 1] = t; byId[t.id] = t
     end
@@ -79,6 +81,7 @@ local function readResults()
           if type(r) == "table" and r.me and num(r.rev) == num(m.rev) then
             m.once = true
             if type(r.p) == "number" then m.p = pts(r.p) end
+            m.c = r.c == "wait" and "wait" or "ok"
           end
         end
       end
@@ -128,15 +131,29 @@ function T:Waiting()
 end
 -- points a saved result earned: what the test was worth when it was first answered, so changing the list later takes nothing away
 local function worth(m) return pts(m.p) end
-local function money(points, places) return ("$%." .. (places or 2) .. "f"):format(points * cents / 100) end
+-- totals only, to the nearest cent; what one point or one test is worth is never shown
+local function money(points) return ("$%.2f"):format(math.floor(points * cents + 0.5) / 100) end
 T.Money = money
+-- does this saved answer count already (or will it, once sent), or does it wait for an OK?
+local function counts(m)
+  if m.got or m.once then if m.c then return m.c == "ok" end end
+  return m.pr == true
+end
 -- the server's points plus what it hasn't got. Changing an answer (got before) adds nothing.
 function T:Points()
   local n, base = 0, res.me.points
   for _, m in pairs(db.mine) do
-    if not m.no and (type(base) ~= "number" or not (m.got or m.once)) then n = n + worth(m) end
+    if not m.no and (type(base) ~= "number" or not (m.got or m.once)) and counts(m) then n = n + worth(m) end
   end
   return (type(base) == "number" and base or 0) + n
+end
+-- points of answers that wait for the developer's OK: the server's count plus those here it hasn't got
+function T:Pending()
+  local n = type(res.me.points) == "number" and num(res.me.wait) or 0
+  for _, m in pairs(db.mine) do
+    if not m.no and (type(res.me.points) ~= "number" or not (m.got or m.once)) and not counts(m) then n = n + worth(m) end
+  end
+  return n
 end
 function T:ToDo(addon)
   local n = 0
@@ -150,20 +167,22 @@ function T:Earned()
     if not m.no then
       local t = byId[m.id]
       have[k] = true
-      out[#out + 1] = { n = t and t.n or str(m.a), t = t and t.t or m.id, p = worth(m), at = num(m.at), sent = (m.got or m.once) and true or false }
+      out[#out + 1] = { n = t and t.n or str(m.a), t = t and t.t or m.id, p = worth(m), at = num(m.at), sent = (m.got or m.once) and true or false, ok = counts(m) }
     end
   end
   for id, l in pairs(type(res.me.points) == "number" and res.by or {}) do
     for _, r in ipairs(tab_(l)) do
       if type(r) == "table" and r.me and type(id) == "string" and not have[id .. "@" .. num(r.rev)] then
         local t = byId[id]
-        out[#out + 1] = { n = t and t.n or "", t = t and t.t or id, p = type(r.p) == "number" and pts(r.p) or t and t.w or 1, at = num(r.at), sent = true }
+        out[#out + 1] = { n = t and t.n or "", t = t and t.t or id, p = type(r.p) == "number" and pts(r.p) or t and t.w or 1, at = num(r.at), sent = true, ok = r.c ~= "wait" }
       end
     end
   end
-  for _, e in ipairs(out) do sum = sum + e.p end
-  local rest = self:Points() - sum
-  if rest ~= 0 then out[#out + 1] = { n = "", t = rest > 0 and "Earlier tests" or "Corrections", p = rest, at = 0, sent = true } end
+  local waits = 0
+  for _, e in ipairs(out) do if e.ok then sum = sum + e.p else waits = waits + e.p end end
+  local rest, restw = self:Points() - sum, self:Pending() - waits
+  if restw ~= 0 then out[#out + 1] = { n = "", t = restw > 0 and "Earlier tests" or "Corrections", p = restw, at = 0, sent = true, ok = false } end
+  if rest ~= 0 then out[#out + 1] = { n = "", t = rest > 0 and "Earlier tests" or "Corrections", p = rest, at = 0, sent = true, ok = true } end
   return out
 end
 function T:Summary()
@@ -210,24 +229,39 @@ function T:Save(t, r, u, x)
   if r ~= "ok" and r ~= "fail" then return false, "Choose Working or Not working first." end
   x = trim(x)
   if r == "fail" and #x < 3 then return false, "Write what went wrong first." end
+  if t.q ~= "" and #x < 3 then return false, "Answer the question first." end
   local old = db.mine[key(t)]
   local at = now()
   local shown = self:Mine(t)
   if shown and at <= num(shown.at) then at = shown.at + 1 end        -- a change is always newer than what it changes
-  local there                                                         -- the server has an answer of yours to this test
+  local all, ev = false, nil
+  if T.Proof then all, ev = T.Proof:Evidence(t, r) end
+  if old and old.pr and old.r == r and not all then all, ev = true, old.ev end     -- seen for this answer before: rewording it keeps that
+  local there, state                                                         -- the server has an answer of yours to this test
   if type(res.me.points) == "number" then
-    for _, v in ipairs(tab_(res.by[t.id])) do there = there or type(v) == "table" and v.me and num(v.rev) == t.rev or nil end
+    for _, v in ipairs(tab_(res.by[t.id])) do if type(v) == "table" and v.me and num(v.rev) == t.rev then there, state = true, v.c == "wait" and "wait" or "ok" end end
   end
   db.mine[key(t)] = {
     rid = old and not old.no and old.rid or newId(), id = t.id, rev = t.rev, a = t.a, r = r, u = u == 1 and 1 or u == -1 and -1 or 0, x = x, at = at,
     p = old and worth(old) or shown and type(shown.p) == "number" and pts(shown.p) or t.w,
     av = meta(t.f, "Version"), gv = GetBuildInfo and tostring((GetBuildInfo())) or "", lv = UnitLevel and UnitLevel("player") or 0,
     cl = UnitClass and select(2, UnitClass("player")) or "", fa = UnitFactionGroup and UnitFactionGroup("player") or "",
+    pr = all and true or nil, ev = ev, c = old and old.c or state,
     once = old and (old.got or old.once) or (shown and shown.server) or there and true or nil,       -- its point is on the server already
   }
   db.drafts[key(t)] = nil
+  if T.Proof and T.Proof:IsRunning(t) then T.Proof:Stop() end
   return true
 end
+
+-- for Proof.lua
+function T:ByKey(k)
+  local id, rev = tostring(k):match("^(.*)@(%d+)$")
+  local t = id and byId[id]
+  return t and t.rev == tonumber(rev) and t or nil
+end
+function T:Total() return #tests end
+T.Now = now
 
 -- old results the server has, for tests that are gone from the list
 local function tidy()
@@ -244,7 +278,7 @@ end
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
-local W, H, LEFT = 1020, 610, 530
+local W, H, LEFT = 1020, 650, 530
 local function ago(at)
   if num(at) <= 0 then return "" end
   local s = math.max(0, now() - at)
@@ -328,6 +362,15 @@ local function paintForm()
   f.ok:Set(draft.r == "ok"); f.fail:Set(draft.r == "fail")
   f.up:Set(draft.u == 1); f.down:Set(draft.u == -1)
   f.hint:SetShown(f.edit:GetText() == "" and not f.edit:HasFocus())
+  local mine = db.mine[key(picked)]
+  local all, rows, sec, need = T.Proof:Look(picked, draft.r)
+  local n = sec >= need and 1 or 0
+  for _, o in ipairs(rows) do if o.ok or not o.asked then n = n + 1 end end
+  f.start:SetText(T.Proof:IsRunning(picked) and "Pause" or sec > 0 and "Go on" or "Start test")
+  f.start:SetShown(not picked.closed)
+  if all then f.seen:SetText(GOOD .. "The game has seen everything this test needs.|r")
+  elseif mine and mine.pr then f.seen:SetText(GOOD .. "Your saved answer has all it needs.|r")
+  else f.seen:SetText("Seen " .. n .. " of " .. (#rows + 1) .. ". You can save now, but the points then wait for the developer's OK.") end
   f.shot:SetShown(draft.r == "fail" and type(_G.ForeverDBBugReport) == "table" and type(_G.ForeverDBBugReport.Open) == "function")
 end
 -- what you typed survives picking another test and a /reload (many tests ask for one)
@@ -369,7 +412,7 @@ local function showDetail()
   if t.h >= 2 then why[#why + 1] = ({ "a few steps", "takes some skill", "hard to set up", "very hard" })[math.min(t.h, 5) - 1] end
   if t.g >= 1 then why[#why + 1] = ({ "a short way", "a trip", "far away" })[math.min(t.g, 3)] end
   if t.o >= 1 then why[#why + 1] = t.o >= 2 and "needs a raid" or "needs others" end
-  line("|cffffd100Worth " .. plural(t.w, "point") .. " (" .. money(t.w, 3) .. ")|r" .. (#why > 0 and ":  " .. table.concat(why, ", ") or ""), nil, 8)
+  line("|cffffd100Worth " .. plural(t.w, "point") .. "|r" .. (#why > 0 and ":  " .. table.concat(why, ", ") or ""), nil, 8)
   if t.needs ~= "" then line("|cffffd100You need:|r " .. safe(t.needs), nil, 8) end
   if #t.s > 0 then
     line("What to do", "large", 5)
@@ -377,6 +420,14 @@ local function showDetail()
     y = y - 5
   end
   if t.x ~= "" then line("What should happen", "large", 5); line(safe(t.x), nil, 9) end
+  if t.q ~= "" then line("|cffffd100Answer this in your feedback:|r " .. safe(t.q), nil, 9) end
+  if T.Proof and not t.closed then
+    local _, rows, sec, need = T.Proof:Look(t)
+    line("What the game has to see", "large", 5)
+    line(T.Proof.Mark(sec >= need) .. "about " .. plural(math.max(1, math.ceil(need / 60)), "minute") .. " of playing with the test running", nil, 3)
+    for _, o in ipairs(rows) do line(T.Proof.Mark(o.ok) .. safe(o.text), nil, 3) end
+    y = y - 6
+  end
   local list = T:Results(t)
   line(#list == 0 and "Nobody has tested this yet" or "Tested by", "large", 5)
   for _, r in ipairs(list) do
@@ -388,6 +439,22 @@ local function showDetail()
   d.child:SetHeight(-y + 6)
 end
 
+-- Proof.lua: something about the running test changed
+function T:Changed()
+  if win and win:IsShown() and tab <= 2 and picked then paintForm(); showDetail() end
+end
+-- open the window on one test (the small panel's Answer button)
+function T:Show(t)
+  if not win or not t then return end
+  filter, query = "", ""
+  win.search:SetText("")
+  tabs:Select(self:Mine(t) and 2 or 1)
+  for i, v in ipairs(tbl.view) do
+    if v == t then tbl.offset = math.max(0, math.min(i - 3, #tbl.view - tbl.visible)) end
+  end
+  tbl.bar:SetValue(tbl.offset)
+  self:Pick(t)
+end
 function T:Pick(t)
   keep()
   picked, draft = t, nil
@@ -408,7 +475,7 @@ end
 
 local function status()
   local n, fresh = T:Waiting()
-  win.points:SetText(plural(T:Points(), "point") .. "  -  " .. money(T:Points()))
+  win.points:SetText(plural(T:Points(), "point") .. "  -  " .. money(T:Points()) .. (T:Pending() > 0 and "  " .. DIM .. "(+" .. T:Pending() .. " waiting)|r" or ""))
   local refused, why = 0, nil
   for _, m in pairs(db.mine) do if m.no then refused, why = refused + 1, m.no end end
   local text
@@ -433,10 +500,11 @@ function T:Refresh(keepPick)
   if tab == 4 then
     local wait, all = 0, 0
     local rows = T:Earned()
-    for _, e in ipairs(rows) do if not e.sent then wait = wait + e.p end end
+    for _, e in ipairs(rows) do if not e.sent and e.ok then wait = wait + e.p end end
     earn.total:SetText(money(T:Points()))
-    earn.how:SetText(plural(T:Points(), "point") .. " x " .. ("%.6g"):format(cents) .. " cents")
-    earn.wait:SetText(wait > 0 and money(wait, 3) .. " of it hasn't reached ForeverDB Sync yet." or "")
+    earn.how:SetText("for " .. plural(T:Points(), "point"))
+    local pend = T:Pending()
+    earn.wait:SetText((pend > 0 and plural(pend, "point") .. " waiting for the developer's OK.  " or "") .. (wait > 0 and plural(wait, "point") .. " " .. (wait == 1 and "hasn't" or "haven't") .. " reached ForeverDB Sync yet." or ""))
     local me = false
     for _, b in ipairs(tab_(res.board)) do
       if type(b) == "table" then if b.me then me = true; all = all + T:Points() else all = all + num(b.p) end end
@@ -527,10 +595,12 @@ local function build()
   earn.all = UI:Text(earn, "", nil, "RIGHT"); earn.all:SetPoint("TOPRIGHT", -4, -8)
   earn.tbl = UI:Table(earn, W - 28, H - 164, {
     { title = "Addon", w = 150, get = function(e) return safe(e.n) end },
-    { title = "Test", w = 440, get = function(e) return safe(e.t) end },
-    { title = "Points", w = 90, get = function(e) return "|cffffd100" .. e.p .. "|r" end, sort = function(e) return e.p end },
-    { title = "Earned", w = 100, get = function(e) return money(e.p, 3) end, sort = function(e) return e.p end },
-    { title = "When", w = 180, get = function(e) return e.sent and ago(e.at) or DIM .. "waiting to be sent|r" end, sort = function(e) return e.at end },
+    { title = "Test", w = 500, get = function(e) return safe(e.t) end },
+    { title = "Points", w = 80, get = function(e) return "|cffffd100" .. e.p .. "|r" end, sort = function(e) return e.p end },
+    { title = "State", w = 230, get = function(e)
+        local s = ago(e.at)
+        return (e.ok and (e.sent and GOOD .. "counts|r" or "to be sent") or "|cffffd100waits for an OK|r") .. (s ~= "" and DIM .. ", " .. s .. "|r" or "")
+      end, sort = function(e) return e.at end },
   }, { rowH = 22, sortCol = 5, sortAsc = false, emptyText = "Nothing earned yet. Every test on the first tab says what it's worth." })
   earn.tbl:SetPoint("TOPLEFT", 0, -50)
 
@@ -539,26 +609,32 @@ local function build()
   right:SetPoint("TOPLEFT", LEFT + 28, -74); right:SetPoint("BOTTOMRIGHT", -14, 40)
   local rw = W - LEFT - 42
   win.none = UI:Text(right, "Pick a test on the left.", "muted"); win.none:SetPoint("TOPLEFT", 4, -4)
-  local sf, child = UI:Scroll(right, rw, H - 114 - 188)
+  local sf, child = UI:Scroll(right, rw, H - 114 - 222)
   sf:SetPoint("TOPLEFT", 0, 0)
   win.detail, win.pool = sf, UI:TextPool(child)
 
   local f = CreateFrame("Frame", nil, right)
   win.form = f
-  f:SetPoint("BOTTOMLEFT"); f:SetSize(rw, 178)
+  f:SetPoint("BOTTOMLEFT"); f:SetSize(rw, 212)
   local ln = UI:Line(f, rw); ln:SetPoint("TOPLEFT", 0, 0)
+  f.start = UI:PrimaryButton(f, "Start test", 110, 26, function()
+    if not picked then return end
+    if T.Proof:IsRunning(picked) then T.Proof:Stop() else T.Proof:Start(picked); T:Close() end
+  end, "Starts watching: a small panel shows what the game has seen. Without it your answer is kept too, but its points wait for the developer's OK.")
+  f.start:SetPoint("TOPLEFT", 0, -10)
+  f.seen = UI:Text(f, "", "small"); f.seen:SetPoint("TOPLEFT", 122, -9); f.seen:SetSize(rw - 122, 28); f.seen:SetJustifyH("LEFT"); f.seen:SetJustifyV("MIDDLE")
   local green, red = { 0.5, 0.86, 0.35 }, { 1, 0.42, 0.35 }
   local thumb = own.MEDIA .. "i_thumb"
-  f.ok = choice(f, 130, "Working", green, nil, false, function() touch("r", "ok") end); f.ok:SetPoint("TOPLEFT", 0, -10)
+  f.ok = choice(f, 130, "Working", green, nil, false, function() touch("r", "ok") end); f.ok:SetPoint("TOPLEFT", 0, -44)
   f.fail = choice(f, 130, "Not working", red, nil, false, function() touch("r", "fail") end); f.fail:SetPoint("LEFT", f.ok, "RIGHT", 6, 0)
-  f.down = choice(f, 40, nil, red, thumb, true, function() touch("u", -1) end); f.down:SetPoint("TOPRIGHT", 0, -10)
+  f.down = choice(f, 40, nil, red, thumb, true, function() touch("u", -1) end); f.down:SetPoint("TOPRIGHT", 0, -44)
   f.up = choice(f, 40, nil, green, thumb, false, function() touch("u", 1) end); f.up:SetPoint("RIGHT", f.down, "LEFT", -6, 0)
   UI:Tip(f.up, "Thumbs up", "You like this change.")
   UI:Tip(f.down, "Thumbs down", "You don't like this change, even if it works. Say why below.")
   UI:Tip(f.ok, "Working", "It did what it should.")
   UI:Tip(f.fail, "Not working", "Something went wrong. Write what you saw.")
 
-  local box = UI:Panel(f, rw, 78); box:SetPoint("TOPLEFT", 0, -46)
+  local box = UI:Panel(f, rw, 78); box:SetPoint("TOPLEFT", 0, -80)
   local es = CreateFrame("ScrollFrame", "CCTester_Feedback", box, "UIPanelScrollFrameTemplate")
   es:SetPoint("TOPLEFT", 8, -6); es:SetPoint("BOTTOMRIGHT", -26, 6)
   UI:SkinScrollFrame(es)
@@ -592,18 +668,19 @@ local function build()
     draft = nil; picked = nil
     T:Refresh(true)
     T:Pick(tab == 1 and tbl.view[math.min(at, #tbl.view)] or tab ~= 1 and t or nil)
-    local said = had and "Changes saved." or "Saved: +" .. plural(t.w, "point") .. "."
+    local m = db.mine[key(t)]
+    local said = had and "Changes saved." or m and m.pr and "Saved: +" .. plural(t.w, "point") .. "." or "Saved. " .. plural(t.w, "point") .. " waiting for an OK."
     f.note:SetText(GOOD .. said .. "|r")
     win.none:SetText(said .. " Nothing left in this list.")
   end)
-  f.save:SetPoint("TOPRIGHT", 0, -130)
+  f.save:SetPoint("TOPRIGHT", 0, -164)
   f.shot = UI:Button(f, "Add a screenshot", 130, 26, function()
     if picked then ForeverDBBugReport:Open(picked.f) end
   end, "Opens the bug report (/bug) for this addon, where you can take pictures.")
   f.shot:SetPoint("RIGHT", f.save, "LEFT", -6, 0)
-  f.note = UI:Text(f, "", nil); f.note:SetPoint("TOPLEFT", 0, -130); f.note:SetWidth(rw - 286); f.note:SetHeight(30); f.note:SetJustifyV("MIDDLE")
-  local sent = UI:Text(f, "Also sent: versions, class, level, faction. Never your character's name.", "muted")
-  sent:SetPoint("TOPLEFT", 0, -162); sent:SetWidth(rw); sent:SetWordWrap(false)
+  f.note = UI:Text(f, "", nil); f.note:SetPoint("TOPLEFT", 0, -164); f.note:SetWidth(rw - 286); f.note:SetHeight(30); f.note:SetJustifyV("MIDDLE")
+  local sent = UI:Text(f, "Also sent: versions, class, level, faction, what the game saw. Never your name.", "muted")
+  sent:SetPoint("TOPLEFT", 0, -196); sent:SetWidth(rw); sent:SetWordWrap(false)
 
   win.send = UI:Button(win, "Send now (reloads)", 150, 24, function() T:SendNow() end, "The game only writes your results to disk on a /reload or when you log out. ForeverDB Sync takes them from there.")
   win.send:SetPoint("BOTTOMRIGHT", -14, 10)
@@ -635,6 +712,7 @@ local function loadDB()
   readTests()
   tidy()
   readResults()
+  if T.Proof then T.Proof:Load(db) end
   if own.HostReady then own.HostReady(db) end
 end
 T.Reload = loadDB                       -- (tests)
@@ -662,6 +740,7 @@ ev:SetScript("OnEvent", function(self, event, name)
   else
     if not db then return end
     if own.HostLogin then own.HostLogin(T) end
+    if T.Proof then T.Proof:Login() end
     if own.withCC then
       pcall(S.RegisterTool, S, {
         label = "Tester", desc = "What still needs a look in the game: test it, say if it works, earn a point",
