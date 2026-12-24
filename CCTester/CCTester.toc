@@ -1,0 +1,16 @@
+## Interface: 16001, 120007
+## Title: |cff4fd1c5CC|r |cffe0b04aTester|r
+## Notes: Everything in Fatedfr's addons that still needs a look in the game: what to do, what should happen, working or not, thumbs up or down, your feedback, and points for every test. /cctest
+## Author: Fatedfr
+## Version: 1.1.0
+## SavedVariables: CCTesterDB
+## OptionalDeps: CommandCenter, ForeverDB_Collector
+## IconTexture: Interface\AddOns\CCTester\icon.tga
+## X-CommandCenter-Module: 1
+## X-Extra-Files: icon.tga Media/i_tester.tga Media/i_thumb.tga Media/UI/disc.tga Media/UI/glow.tga Media/UI/ring.tga Media/UI/noise.tga Media/UI/pill.tga Media/UI/redge1.tga Media/UI/redge2.tga Media/UI/rfill.tga Media/UI/i_check.tga Media/UI/i_close.tga Media/UI/i_down.tga Media/UI/i_up.tga
+
+Host.lua
+UI.lua
+Tests.lua
+Results.lua
+Tester.lua

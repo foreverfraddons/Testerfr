@@ -1,0 +1,16 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Lua syntax
+        run: find . -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+      - name: Every file in the toc exists
+        run: grep -v '^#' CCTester/CCTester.toc | tr -d '\r' | grep . | while read -r f; do test -f "CCTester/$f" || { echo "missing $f"; exit 1; }; done
+      - name: The test list loads and isn't empty
+        run: lua5.1 -e 'dofile("CCTester/Tests.lua") dofile("CCTester/Results.lua") assert(#CCTesterTests.list > 0) print(#CCTesterTests.list .. " tests")'

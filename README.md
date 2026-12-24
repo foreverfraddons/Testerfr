@@ -1,0 +1,10 @@
+# Testerfr - CC Tester
+
+A World of Warcraft addon (WoW Forever) for the testers of Fatedfr's addons. It lists what still needs a look in the game: what to
+do and what should happen. Testers mark each test Working or Not working, give the change a thumb up or down and write what they saw.
+Longer, harder and farther tests are worth more points.
+
+- Open it with `/cctest`, the minimap button, or the Tester tile in Command Center.
+- **Installing:** through the dev portal in ForeverDB Sync, or copy the `CCTester` folder into `Interface\AddOns`. The first time needs a full game restart.
+- **New tests** come with new versions of `CCTester/Tests.lua`; type `/reload` after an update.
+- Results are kept in the game's saved data. No character name is stored with them.
