@@ -1,5 +1,5 @@
 -- written by tests.py: what still has to be tried in the game (ForeverDB Sync rewrites this file)
-CCTesterTests = { at = 1798208078, cents = 0.0528374, list = {
+CCTesterTests = { at = 1798210395, cents = 0.0528374, list = {
   { id = "altorders-order-potion", rev = 2, a = "altorders", n = "AltOrders", f = "AltOrders", v = "0.6.0", k = "change", p = 1, d = 1798200000, needs = "Two characters on the same realm and side, one of them with a crafting profession", closed = false, w = 5, m = 15, h = 2, g = 0, o = 0,
     t = "Order something from another character", x = "The order waits on the crafter's board with what to do next, and the materials it lists are really the ones you have or lack.",
     pr = { "relog", "window:AltOrdersWindow=the AltOrders window open" }, q = "What did you order, and what did the crafter's board say it needs?",
@@ -672,10 +672,10 @@ CCTesterTests = { at = 1798208078, cents = 0.0528374, list = {
     t = "CC Messenger is now Psst!", x = "After the /reload(s) your old chats, contacts and settings are all in Psst! (and anything Psst! got before that is still there), CC Messenger is turned off in the AddOns list, Psst! shows the speech-bubble icon, all three slash commands open it, and nothing asks for /reload any more.",
     pr = { "addon:PsstMessenger", "picture" }, q = "How many chats did you have before, and how many does Psst! show after the /reload?",
     s = { "Log in. If chat asks for a /reload (from Psst!), type /reload - do it again if it asks once more.", "Open your chats with /psstmsg, then try /ccmsg and /msgr.", "Look at the AddOns list at the character screen.", "Hover the minimap button." } },
-  { id = "messenger-layer", rev = 2, a = "messenger", n = "Psst!", f = "PsstMessenger", v = "", k = "fix", p = 2, d = 1798200000, needs = "Psst! 2.1.1 or later and another addon with a window that can open over your chat box (AltOrders, B.O.A.B., Questicus...).", closed = false, w = 1, m = 3, h = 1, g = 0, o = 0,
-    t = "The Messages tab stays under other windows", x = "The other window covers the Messages tab, the chat bubbles and the magnifying glass. A pop-up chat still opens on top.",
+  { id = "messenger-layer", rev = 3, a = "messenger", n = "Psst!", f = "PsstMessenger", v = "", k = "fix", p = 2, d = 1798200000, needs = "Psst! 2.1.5 or later, an unread whisper, and another addon with a window that can open over your chat box (AltOrders, B.O.A.B., Questicus...).", closed = false, w = 1, m = 3, h = 1, g = 0, o = 0,
+    t = "The Messages tab stays under other windows", x = "Both red unread numbers (on the envelope and on the Messages tab) are fully visible - nothing cuts them. The other window covers the Messages tab, the chat bubbles and the magnifying glass. A pop-up chat still opens on top.",
     pr = { "picture" }, q = "",
-    s = { "Open another addon's window so it covers the Messages tab, the chat bubbles and the magnifying-glass bubble.", "Open a pop-up chat (click a bubble)." } },
+    s = { "Look at the envelope and the Messages tab above your chat box while you have an unread whisper.", "Open another addon's window so it covers the Messages tab, the chat bubbles and the magnifying-glass bubble.", "Open a pop-up chat (click a bubble)." } },
   { id = "messenger-archive", rev = 1, a = "messenger", n = "Psst!", f = "PsstMessenger", v = "", k = "new", p = 1, d = 1798200000, needs = "Psst! 2.1.3 or later, at least two chats in your inbox (whisper an alt or a friend).", closed = false, w = 6, m = 6, h = 2, g = 0, o = 1,
     t = "Swipe left to archive a chat", x = "A short drag springs back and doesn't open the chat. A long drag slides the chat away with an Archive strip under it, and it leaves the inbox. Settings > Archived chats lists archived chats with \"deleted in 7 days\"; Restore brings it back to the inbox, Delete now wipes it (asks first). A new whisper from an archived person brings the chat back to the inbox and takes it off the archive list. The red number on the envelope above the chat box is fully visible.",
     pr = { "picture" }, q = "What did the Archived chats window say next to the chat you archived?",
