@@ -1,5 +1,5 @@
 -- written by tests.py: what still has to be tried in the game (ForeverDB Sync rewrites this file)
-CCTesterTests = { at = 1798187319, cents = 0.0528374, list = {
+CCTesterTests = { at = 1798187751, cents = 0.0528374, list = {
   { id = "altorders-order-potion", rev = 1, a = "altorders", n = "AltOrders", f = "AltOrders", v = "0.1.0", k = "new", p = 1, d = 1798200000, needs = "Two characters on the same realm and side, one of them with a crafting profession", closed = false, w = 5, m = 15, h = 2, g = 0, o = 0,
     t = "Order something from another character", x = "The order waits on the crafter's board with what to do next, and the materials it lists are really the ones you have or lack.",
     pr = { "relog", "window:AltOrdersWindow=the AltOrders window open" }, q = "What did you order, and what did the crafter's board say it needs?",
@@ -516,6 +516,10 @@ CCTesterTests = { at = 1798187319, cents = 0.0528374, list = {
     t = "Pop-ups or full view", x = "With Full view, chats open in the Messages view instead of pop-ups. With animations off everything opens and closes at once.",
     pr = { "window:CC_MessengerSettings", "whisper" }, q = "",
     s = { "Open Messenger settings (/ccmsg settings or the gear in the inbox).", "Set Open chats as: Full view in the chat box.", "Have someone whisper you, then switch back to Pop-up windows.", "Set Animations to Off and open a chat." } },
+  { id = "messenger-v2-esc", rev = 1, a = "messenger", n = "CC Messenger", f = "CCMessenger", v = "", k = "change", p = 2, d = 1798200000, needs = "CC Messenger from 25 Dec, 03:35 or later", closed = false, w = 1, m = 2, h = 1, g = 0, o = 0,
+    t = "Esc shrinks a chat to its chat head", x = "Esc shrinks the window into its round picture beside the chat box (it does not close). Only the X closes the chat.",
+    pr = { "picture" }, q = "",
+    s = { "Open a chat window and click in its message box.", "Press Esc.", "Click the round picture to open it again.", "Press the X." } },
   { id = "meter-works", rev = 1, a = "meter", n = "CC Meter", f = "CCMeter", v = "", k = "change", p = 2, d = 1796558400, needs = "", closed = false, w = 10, m = 15, h = 2, g = 1, o = 1,
     t = "Damage meter shows numbers", x = "The numbers show in and after the fight, the menus work, and the lines arrive in chat.",
     pr = { "window:CC_Meter", "fight:2", "group" }, q = "",
