@@ -1,5 +1,5 @@
 -- written by tests.py: what still has to be tried in the game (ForeverDB Sync rewrites this file)
-CCTesterTests = { at = 1798202758, cents = 0.0528374, list = {
+CCTesterTests = { at = 1798203073, cents = 0.0528374, list = {
   { id = "altorders-order-potion", rev = 1, a = "altorders", n = "AltOrders", f = "AltOrders", v = "0.1.0", k = "new", p = 1, d = 1798200000, needs = "Two characters on the same realm and side, one of them with a crafting profession", closed = false, w = 5, m = 15, h = 2, g = 0, o = 0,
     t = "Order something from another character", x = "The order waits on the crafter's board with what to do next, and the materials it lists are really the ones you have or lack.",
     pr = { "relog", "window:AltOrdersWindow=the AltOrders window open" }, q = "What did you order, and what did the crafter's board say it needs?",
@@ -656,6 +656,10 @@ CCTesterTests = { at = 1798202758, cents = 0.0528374, list = {
     t = "CC Messenger is now Psst!", x = "After logging in, chat says CC Messenger is now Psst! and asks for /reload. After /reload your old chats, contacts and settings are all there, the AddOns list shows Psst! with the speech-bubble icon and CC Messenger turned off, all three slash commands open it, and window titles / tooltips say Psst!.",
     pr = { "addon:PsstMessenger", "picture" }, q = "How many chats did you have before, and how many does Psst! show after the /reload?",
     s = { "Start the game and log in with both folders there.", "Read the Psst! line in chat and type /reload.", "Open the AddOns list at the character screen (or look at it after logging out).", "Open your chats with /psstmsg, then try /ccmsg and /msgr.", "Hover the minimap button." } },
+  { id = "messenger-layer", rev = 1, a = "messenger", n = "Psst!", f = "PsstMessenger", v = "", k = "fix", p = 2, d = 1798200000, needs = "Psst! 2.1.0 (Dock r6 or later) and another addon with a window that can open over your chat box (AltOrders, B.O.A.B., Questicus...).", closed = false, w = 1, m = 3, h = 1, g = 0, o = 0,
+    t = "The Messages tab stays under other windows", x = "The other window covers the Messages tab and the docked bubbles, the same way it covers the chat. A pop-up chat still opens on top, and bubbles you dragged away stay on top.",
+    pr = { "picture" }, q = "",
+    s = { "Open another addon's window so it covers the corner of your chat box where the Messages tab is.", "Look at the Messages tab and the chat bubbles beside the chat.", "Open a pop-up chat (click a bubble) and drag the bubbles away from the chat box once." } },
   { id = "meter-works", rev = 1, a = "meter", n = "CC Meter", f = "CCMeter", v = "", k = "change", p = 2, d = 1796558400, needs = "", closed = false, w = 10, m = 15, h = 2, g = 1, o = 1,
     t = "Damage meter shows numbers", x = "The numbers show in and after the fight, the menus work, and the lines arrive in chat.",
     pr = { "window:CC_Meter", "fight:2", "group" }, q = "",
