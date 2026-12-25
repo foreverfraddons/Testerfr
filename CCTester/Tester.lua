@@ -9,7 +9,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-local REV = 3
+local REV = 4
 if S.ModuleRev then S:ModuleRev("Tester", REV) end
 local UI = S.UI
 local T = { REV = REV }
@@ -72,6 +72,8 @@ local function readResults()
   for _, m in pairs(db.mine) do
     -- what the server says about it: refused or voided (failed), arrived (got: remembered, the app may stop listing it),
     -- or known from another PC / account of yours (a "me" row). Its points are the server's, not the game's.
+    -- (newly refused: what was seen for it doesn't count for the next answer. Proof.lua reads db.work after this.)
+    if res.failed[m.rid] and not m.no and type(db.work) == "table" then db.work[tostring(m.id) .. "@" .. tostring(m.rev)] = nil end
     if res.failed[m.rid] then m.no, m.got, m.once = str(res.failed[m.rid]), nil, nil          -- (changing the answer gives it a new rid)
     else
       m.no = nil
@@ -236,7 +238,7 @@ function T:Save(t, r, u, x)
   if shown and at <= num(shown.at) then at = shown.at + 1 end        -- a change is always newer than what it changes
   local all, ev = false, nil
   if T.Proof then all, ev = T.Proof:Evidence(t, r) end
-  if old and old.pr and old.r == r and not all then all, ev = true, old.ev end     -- seen for this answer before: rewording it keeps that
+  if old and not old.no and old.pr and old.r == r and not all then all, ev = true, old.ev end     -- seen for this answer before: rewording it keeps that
   local there, state                                                         -- the server has an answer of yours to this test
   if type(res.me.points) == "number" then
     for _, v in ipairs(tab_(res.by[t.id])) do if type(v) == "table" and v.me and num(v.rev) == t.rev then there, state = true, v.c == "wait" and "wait" or "ok" end end
@@ -363,13 +365,16 @@ local function paintForm()
   f.up:Set(draft.u == 1); f.down:Set(draft.u == -1)
   f.hint:SetShown(f.edit:GetText() == "" and not f.edit:HasFocus())
   local mine = db.mine[key(picked)]
-  local all, rows, sec, need = T.Proof:Look(picked, draft.r)
-  local n = sec >= need and 1 or 0
+  local all, rows, sec, need, early = T.Proof:Look(picked, draft.r)
+  local n = (sec >= need or early) and 1 or 0
   for _, o in ipairs(rows) do if o.ok or not o.asked then n = n + 1 end end
   f.start:SetText(T.Proof:IsRunning(picked) and "Pause" or sec > 0 and "Go on" or "Start test")
   f.start:SetShown(not picked.closed)
+  local signs, seen = true, false
+  for _, o in ipairs(rows) do signs = signs and (o.ok or not o.asked); seen = seen or o.ok end
   if all then f.seen:SetText(GOOD .. "The game has seen everything this test needs.|r")
   elseif mine and mine.pr then f.seen:SetText(GOOD .. "Your saved answer has all it needs.|r")
+  elseif signs and seen and T.Proof:IsRunning(picked) then f.seen:SetText("Done with every step? Tick them on the small panel, then you needn't wait for the time.")
   else f.seen:SetText("Seen " .. n .. " of " .. (#rows + 1) .. ". You can save now, but the points then wait for the developer's OK.") end
   f.shot:SetShown(draft.r == "fail" and type(_G.ForeverDBBugReport) == "table" and type(_G.ForeverDBBugReport.Open) == "function")
 end
@@ -422,9 +427,9 @@ local function showDetail()
   if t.x ~= "" then line("What should happen", "large", 5); line(safe(t.x), nil, 9) end
   if t.q ~= "" then line("|cffffd100Answer this in your feedback:|r " .. safe(t.q), nil, 9) end
   if T.Proof and not t.closed then
-    local _, rows, sec, need = T.Proof:Look(t)
+    local _, rows, sec, need, early = T.Proof:Look(t)
     line("What the game has to see", "large", 5)
-    line(T.Proof.Mark(sec >= need) .. "about " .. plural(math.max(1, math.ceil(need / 60)), "minute") .. " of playing with the test running", nil, 3)
+    line(T.Proof.Mark(sec >= need or early) .. "about " .. plural(math.max(1, math.ceil(need / 60)), "minute") .. " of playing with the test running" .. (#rows > 0 and ", or every step ticked off" or ""), nil, 3)
     for _, o in ipairs(rows) do line(T.Proof.Mark(o.ok) .. safe(o.text), nil, 3) end
     y = y - 6
   end

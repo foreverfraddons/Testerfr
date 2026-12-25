@@ -91,9 +91,27 @@ function P:Time(t, r)
   local s = math.max(20, math.floor(num(t.m) * 60 * 0.4))
   return r == "fail" and math.floor(s / 2) or s
 end
+-- the steps the tester ticked off on the small panel: all of them?
+function P:Ticked(t, i)
+  local w = notes(t)
+  local d = w and type(w.done) == "table" and w.done or nil
+  if i then return d ~= nil and d[i] ~= nil and d[i] == t.s[i] end        -- (the words are kept: a rewritten step has to be ticked again)
+  if not d or #t.s == 0 then return false end
+  for n = 1, #t.s do if d[n] ~= t.s[n] then return false end end
+  return true
+end
+function P:Tick(t, i)
+  local w = notes(t)
+  if not w or not t.s[i] then return end
+  w.done = type(w.done) == "table" and w.done or {}
+  if self:Ticked(t, i) then w.done[i] = nil else w.done[i] = t.s[i] end
+  T:Changed()
+end
+-- returns: everything there, the signs, seconds played, seconds needed, done early (all steps ticked and the game saw its signs:
+-- the rest of the time isn't needed then. A test without any sign has nothing to show for it, so there the time still counts.)
 -- every sign with whether it's there. For "Not working" the signs that need a working addon aren't asked for.
 function P:Look(t, r)
-  local w, rows, all = notes(t), {}, true
+  local w, rows, all, any = notes(t), {}, true, false
   local n = w and type(w.n) == "table" and w.n or {}
   for _, s in ipairs(t.pr or {}) do
     local k, a, need, words = parse(s)
@@ -103,17 +121,20 @@ function P:Look(t, r)
       local asked = not (r == "fail" and K.result)
       rows[#rows + 1] = { s = s, text = words or K.text(a, need), ok = ok, asked = asked, have = num(n[s]), need = need, count = K.count }
       if asked and not ok then all = false end
+      any = any or ok
     end
   end
   local need, t0 = self:Time(t, r), w and num(w.t) or 0
-  if t0 < need then all = false end
-  return all, rows, t0, need
+  local early = t0 < need and all and any and self:Ticked(t)
+  if t0 < need and not early then all = false end
+  return all, rows, t0, need, early
 end
 -- what goes along with the answer
 function P:Evidence(t, r)
-  local all, rows, sec, need = self:Look(t, r)
+  local all, rows, sec, need, early = self:Look(t, r)
   local w = notes(t)
-  local e = { t = math.floor(sec), need = need, st = w and w.st or nil, ok = {}, miss = {}, n = {}, shots = {} }
+  -- need = 0 tells the server: finished before the time, every step ticked off (requests-sync-app.md R-3)
+  local e = { t = math.floor(sec), need = early and 0 or need, st = w and w.st or nil, ok = {}, miss = {}, n = {}, shots = {} }
   for _, o in ipairs(rows) do
     if o.ok then e.ok[#e.ok + 1] = o.s else e.miss[#e.miss + 1] = o.s end
     e.n[o.s] = math.ceil(o.have)
@@ -259,7 +280,7 @@ end
 ---------------------------------------------------------------------------
 -- The small panel beside the game while a test runs
 ---------------------------------------------------------------------------
-local W = 250
+local W = 290
 local function build()
   panel = CreateFrame("Frame", "CCTester_Running", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   panel:SetSize(W, 100); panel:SetFrameStrata("DIALOG"); panel:SetClampedToScreen(true)
@@ -289,26 +310,55 @@ local function build()
   panel.stop = UI:CloseIcon(panel, 20); panel.stop:SetPoint("TOPRIGHT", -6, -6)
   panel.stop:SetScript("OnClick", function() P:Stop() end)
   UI:Tip(panel.stop, "Pause", "Stops watching. What was seen so far is kept: start the test again to go on.")
-  panel.rows = {}
+  panel.rows, panel.steps = {}, {}
   panel.done = UI:PrimaryButton(panel, "Answer", 84, 22, function() local t = test(); if t then T:Open(); T:Show(t) end end, "Opens the test: working or not, and what you saw.")
-  panel.pic = UI:Button(panel, "Take picture", 100, 22, function() P:Picture() end, "Takes a screenshot of the game as it is now and sends it with your answer. Only the developer sees it. Close chats you don't want in it.")
+  panel.pic = UI:Button(panel, "Take picture", 124, 22, function() P:Picture() end, "Takes a screenshot of the game as it is now and sends it with your answer. Only the developer sees it. Close chats you don't want in it.")
   panel.done:SetPoint("BOTTOMRIGHT", -10, 10); panel.pic:SetPoint("RIGHT", panel.done, "LEFT", -6, 0)
 end
 local OK, NO = "|cff7fdc5a", "|cff9a8f80"
 local function mark(ok) return ok and "|T" .. UI.ICON.check .. ":12:12:0:0:128:128:0:128:0:128:127:220:90|t " or "|cff9a8f80-|r  " end
 P.Mark = mark
+-- one step of the test with a box to tick
+local function stepRow(i)
+  local b = CreateFrame("Button", nil, panel)
+  b.box = b:CreateTexture(nil, "ARTWORK"); b.box:SetSize(12, 12); b.box:SetPoint("TOPLEFT", 1, -2); b.box:SetColorTexture(0.55, 0.45, 0.28, 1)
+  b.hole = b:CreateTexture(nil, "ARTWORK", nil, 1); b.hole:SetSize(10, 10); b.hole:SetPoint("CENTER", b.box); b.hole:SetColorTexture(0.08, 0.06, 0.05, 1)
+  b.tick = b:CreateTexture(nil, "OVERLAY"); b.tick:SetSize(12, 12); b.tick:SetPoint("CENTER", b.box); b.tick:SetTexture(UI.ICON.check); b.tick:SetVertexColor(0.5, 0.86, 0.35)
+  b.text = UI:Text(b, "", "small"); b.text:SetPoint("TOPLEFT", 19, -1); b.text:SetWidth(W - 42); b.text:SetMaxLines(5); b.text:SetJustifyH("LEFT")
+  b:RegisterForClicks("LeftButtonUp"); b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function() panel:StartMoving() end)
+  b:SetScript("OnDragStop", function() panel:GetScript("OnDragStop")(panel) end)
+  b:SetScript("OnClick", function() local t = test(); if t then P:Tick(t, i); paintPanel() end end)
+  UI:Tip(b, "Step " .. i, "Click when you've done it. With every step ticked and everything below seen, you can finish before the time is up.")
+  panel.steps[i] = b
+  return b
+end
 paintPanel = function()
   local t = test()
   if not panel or not t then return end
-  local _, rows, sec, need = P:Look(t)
+  local all, rows, sec, need, early = P:Look(t)
+  local inTime = sec >= need or early
   panel.title:SetText((t.t:gsub("|", "||")))
   local th = UI:Theme(); panel.title:SetTextColor(th.gold[1], th.gold[2], th.gold[3])
-  local lines = { mark(sec >= need) .. (sec >= need and OK or "") .. clock(sec) .. " of " .. clock(need) .. (sec >= need and "|r" or "")
-    .. (sec < need and not P.counting and NO .. (P.away and "  not there yet|r" or "  paused|r") or "") }
+  local lines = { mark(inTime) .. (inTime and OK or "") .. clock(sec) .. (early and "  all steps done" or " of " .. clock(need)) .. (inTime and "|r" or "")
+    .. (not inTime and not P.counting and NO .. (P.away and "  not there yet|r" or "  paused|r") or "") }
   for _, o in ipairs(rows) do
     lines[#lines + 1] = mark(o.ok) .. (o.ok and OK or "") .. o.text .. (o.count and o.need > 1 and not o.ok and (" (" .. o.have .. ")") or "") .. (o.ok and "|r" or "")
   end
   local y = -12 - math.ceil(panel.title:GetStringHeight() or 14) - 4
+  for i = 1, math.max(#t.s, #panel.steps) do
+    local b = panel.steps[i]
+    if t.s[i] then
+      b = b or stepRow(i)
+      local on = P:Ticked(t, i)
+      b.tick:SetShown(on)
+      b.text:SetText((on and OK or "") .. t.s[i]:gsub("|", "||") .. (on and "|r" or ""))
+      local h = math.max(16, math.ceil(b.text:GetStringHeight() or 13) + 2)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 10, y); b:SetSize(W - 20, h); b:Show()
+      y = y - h - 3
+    elseif b then b:Hide() end
+  end
+  y = y - 5
   for i = 1, math.max(#lines, #panel.rows) do
     local fs = panel.rows[i]
     if lines[i] then
@@ -317,6 +367,7 @@ paintPanel = function()
       y = y - math.ceil(fs:GetStringHeight() or 13) - 3
     elseif fs then fs:Hide() end
   end
+  panel.done:SetText(all and "Done" or "Answer")
   panel:SetHeight(-y + 40)
 end
 function P:ShowPanel()
@@ -414,7 +465,7 @@ function P:Load(d)
   db.work = type(db.work) == "table" and db.work or {}
   for k, w in pairs(db.work) do
     if type(k) ~= "string" or type(w) ~= "table" or (T:Total() > 0 and not T:ByKey(k)) then db.work[k] = nil
-    else w.n = type(w.n) == "table" and w.n or {}; w.shots = type(w.shots) == "table" and w.shots or {}; w.t = num(w.t) end
+    else w.n = type(w.n) == "table" and w.n or {}; w.shots = type(w.shots) == "table" and w.shots or {}; w.t = num(w.t); w.done = type(w.done) == "table" and w.done or nil end
   end
   run = type(db.run) == "string" and db.work[db.run] and T:ByKey(db.run) and db.run or nil
   if T:Total() > 0 then db.run = run end
