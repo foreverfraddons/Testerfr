@@ -1,5 +1,5 @@
 -- written by tests.py: what still has to be tried in the game (ForeverDB Sync rewrites this file)
-CCTesterTests = { at = 1798286245, cents = 0.0528374, list = {
+CCTesterTests = { at = 1798286543, cents = 0.0528374, list = {
   { id = "altorders-order-potion", rev = 2, a = "altorders", n = "AltOrders", f = "AltOrders", v = "0.6.0", k = "change", p = 1, d = 1798200000, needs = "Two characters on the same realm and side, one of them with a crafting profession", closed = false, w = 5, m = 15, h = 2, g = 0, o = 0,
     t = "Order something from another character", x = "The order waits on the crafter's board with what to do next, and the materials it lists are really the ones you have or lack.",
     pr = { "relog", "window:AltOrdersWindow=the AltOrders window open" }, q = "What did you order, and what did the crafter's board say it needs?",
@@ -948,6 +948,10 @@ CCTesterTests = { at = 1798286245, cents = 0.0528374, list = {
     t = "Battle.net friends: contacts and whispers", x = "Battle.net friends show as contacts (online ones first, with the green dot); offline ones only show while \"Hide offline Battle.net friends\" is off (it's on by default). Their whisper opens a Psst! chat shown by their BattleTag name (no #number, never their real name), with a Battle.net line under the name saying what they're doing. Your answer reaches them over Battle.net. The whisper isn't in the game's chat box. /r opens their Psst! chat.",
     pr = { "picture" }, q = "What did the line under your friend's name say (for example \"Playing WoW as ...\" or \"In the Battle.net app\")?",
     s = { "Open your chats (envelope above the chat box) and look at the contacts across the top.", "Open Psst! settings (gear) and turn \"Hide offline Battle.net friends\" off, look at the contacts again, then turn it back on.", "Have your Battle.net friend send you a Battle.net whisper.", "Answer in the Psst! window and press Enter.", "Click their name in the chat to open their profile card.", "Type /r in the game's chat box (their whisper was the last one)." } },
+  { id = "messenger-esc-panels", rev = 1, a = "messenger", n = "Psst!", f = "PsstMessenger", v = "", k = "fix", p = 2, d = 1798286400, needs = "Psst! 2.2.2 or later.", closed = false, w = 1, m = 2, h = 1, g = 0, o = 0,
+    t = "Escape closes Find someone and the chats list", x = "Each Escape closes the panel that's open, and the game menu doesn't open with it. The magnifying glass goes back to normal after Find closes. Both open again normally afterwards.",
+    pr = { "picture" }, q = "",
+    s = { "Click the magnifying-glass bubble (Find someone) and press Escape right away (the cursor is in its name box).", "Open it again, click on the panel's empty space (so you're not typing) and press Escape.", "Click the envelope above your chat box (your chats list) and press Escape.", "Open the chats list again, click in its search box and press Escape." } },
   { id = "meter-works", rev = 1, a = "meter", n = "CC Meter", f = "CCMeter", v = "", k = "change", p = 2, d = 1796558400, needs = "", closed = false, w = 10, m = 15, h = 2, g = 1, o = 1,
     t = "Damage meter shows numbers", x = "The numbers show in and after the fight, the menus work, and the lines arrive in chat.",
     pr = { "window:CC_Meter", "fight:2", "group" }, q = "",
