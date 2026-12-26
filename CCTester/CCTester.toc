@@ -3,6 +3,7 @@
 ## Notes: Everything in Fatedfr's addons that still needs a look in the game: what to do, what should happen, working or not, thumbs up or down, your feedback, and points for every test. /cctest
 ## Author: Fatedfr
 ## Version: 1.3.0
+## X-License: All Rights Reserved
 ## SavedVariables: CCTesterDB
 ## OptionalDeps: CommandCenter, ForeverDB_Collector
 ## IconTexture: Interface\AddOns\CCTester\icon.tga
